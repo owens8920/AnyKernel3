@@ -1579,8 +1579,14 @@ jobs:
       - name: 配置内核选项
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
+          # KPM 的 Kconfig 会 select KALLSYMS_ALL；此时再往 defconfig 里写会让
+          # savedefconfig 校验失败（line removed），故 KPM 开启时不写这一行。
+          if [ "${{ inputs.use_kpm }}" != "true" ]; then
+            echo "CONFIG_KALLSYMS_ALL=y" >> "$DEFCONFIG"
+          else
+            echo "[+] KPM 已启用：KALLSYMS_ALL 由 KPM select 提供，跳过手动写入"
+          fi
           cat >> "$DEFCONFIG" << 'EOF'
-          CONFIG_KALLSYMS_ALL=y
           CONFIG_TMPFS_XATTR=y
           CONFIG_TMPFS_POSIX_ACL=y
           EOF
