@@ -1832,6 +1832,15 @@ jobs:
               set -ex
               cd "$KERNEL_ROOT"
 
+              # KPM 的 Kconfig 会 select KALLSYMS_ALL；defconfig 里若残留该行，
+              # bazel 的 savedefconfig 校验会因 (line removed) 直接失败，构建前剔除
+              if [ "${{ inputs.use_kpm }}" = "true" ]; then
+                sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' "$DEFCONFIG" 2>/dev/null || true
+                sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' ./common/arch/arm64/configs/gki_defconfig 2>/dev/null || true
+                sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' ./common/arch/arm64/configs/ksu.fragment 2>/dev/null || true
+                echo "[+] 已从 defconfig/fragment 剔除 CONFIG_KALLSYMS_ALL（KPM select 提供）"
+              fi
+
               sed -i 's/BUILD_SYSTEM_DLKM=1/BUILD_SYSTEM_DLKM=0/' ./common/build.config.gki.aarch64
               sed -i '/MODULES_ORDER=android\/gki_aarch64_modules/d' ./common/build.config.gki.aarch64
               sed -i '/KMI_SYMBOL_LIST_STRICT_MODE/d' ./common/build.config.gki.aarch64
