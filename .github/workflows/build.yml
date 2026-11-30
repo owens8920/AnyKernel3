@@ -1836,6 +1836,7 @@ jobs:
               # bazel 的 savedefconfig 校验会因 (line removed) 直接失败，构建前剔除
               if [ "${{ inputs.use_kpm }}" = "true" ]; then
                 sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' "$DEFCONFIG" 2>/dev/null || true
+                sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' "$DEFCONFIG.orig" 2>/dev/null || true
                 sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' ./common/arch/arm64/configs/gki_defconfig 2>/dev/null || true
                 sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' ./common/arch/arm64/configs/ksu.fragment 2>/dev/null || true
                 echo "[+] 已从 defconfig/fragment 剔除 CONFIG_KALLSYMS_ALL（KPM select 提供）"
@@ -1865,6 +1866,11 @@ jobs:
                 KVER_NUM="${{ inputs.kernel_version }}"
                 if [ "$(printf '%s\n' "6.12" "$KVER_NUM" | sort -V | head -1)" = "6.12" ]; then
                   LTO_FLAG="--lto=none"
+                fi
+                if [ "${{ inputs.use_kpm }}" = "true" ]; then
+                  sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' "$DEFCONFIG" "$DEFCONFIG.orig" ./common/arch/arm64/configs/gki_defconfig ./common/arch/arm64/configs/ksu.fragment 2>/dev/null || true
+                  echo "[2] 兜底剔除后 gki_defconfig 中含该行次数: $(grep -c '^CONFIG_KALLSYMS_ALL=y$' common/arch/arm64/configs/gki_defconfig || true)"
+                  echo "[2] fragment 中含该行次数: $(grep -c '^CONFIG_KALLSYMS_ALL=y$' "$FRAG" || true)"
                 fi
                 tools/bazel build --disk_cache=/home/runner/.cache/bazel --config=fast $LTO_FLAG $FRAG_FLAG //common:kernel_aarch64_dist || exit 1
                 strings ./bazel-bin/common/kernel_aarch64/Image | grep 'Linux version'
