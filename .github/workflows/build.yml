@@ -1691,7 +1691,7 @@ jobs:
           CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
           CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
-          CONFIG_KSU_SUSFS_TRY_UMOUNT=y
+          # 注：TRY_UMOUNT 在 SUSFS 2.x 已废弃（CMD 0x55580 deprecated），无对应 Kconfig
           CONFIG_KSU_SUSFS_SUS_MAP=y
           EOF
 
