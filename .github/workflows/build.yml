@@ -1600,6 +1600,11 @@ jobs:
           # 回退到不依赖 DWARF 的旧工具 genksyms（Kconfig 里 GENKSYMS 在
           # !GENDWARFKSYMS 时自动为 y）。
           # CONFIG_GENDWARFKSYMS is not set
+          # rust_binder 是 =m 模块，但构建里 BUILD_SYSTEM_DLKM=0 关掉了
+          # system_dlkm，kernel_aarch64_dist 打包时找不到它直接报错：
+          #   ERROR: Unable to find drivers/android/rust_binder.ko
+          # C 版 Binder（ANDROID_BINDER_IPC / BINDERFS）不受影响。
+          # CONFIG_ANDROID_BINDER_IPC_RUST is not set
           EOF
 
           # 6.18 的 modpost 只要带 -u（TRIM_UNUSED_KSYMS 白名单）就把所有导出符号
