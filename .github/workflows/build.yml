@@ -772,6 +772,32 @@ jobs:
           OS_PATCH_LEVEL: ${{ inputs.os_patch_level }}
           SUB_LEVEL: ${{ inputs.sub_level }}
         run: bash "$GITHUB_WORKSPACE/scripts/susfs_fixes/apply.sh"
+
+      - name: 给 KernelSU 补 DWARF 调试信息（Android 16 gendwarfksyms 要求）
+        if: inputs.ksu_mode != '禁用KSU'
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          set -e
+          # Android 16-6.12 用 gendwarfksyms 读 DWARF 生成 KMI 符号表。
+          # KernelSU 树内集成会导出 ksu_* 符号，目标文件没有调试信息时报：
+          #   error: gendwarfksyms: process_module: dwarf_get_units failed: no debugging information?
+          if [ ! -d drivers/kernelsu ]; then
+            echo "::warning::drivers/kernelsu 不存在，跳过"
+            exit 0
+          fi
+          N=0
+          for f in $(find drivers/kernelsu -name 'Makefile' -o -name 'Kbuild' 2>/dev/null); do
+            if grep -q 'ccflags-y += -g' "$f" 2>/dev/null; then
+              continue
+            fi
+            echo 'ccflags-y += -g' >> "$f"
+            N=$((N+1))
+          done
+          echo "已给 $N 个文件补上 -g"
+          find drivers/kernelsu -name 'Makefile' | head -5 | while read f; do
+            echo "  --- $f"
+            grep -n 'ccflags-y' "$f" || true
+          done
           
       - name: 克隆 Droidspaces 补丁仓库
         if: inputs.droidspaces != 'off'
