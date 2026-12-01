@@ -773,32 +773,6 @@ jobs:
           SUB_LEVEL: ${{ inputs.sub_level }}
         run: bash "$GITHUB_WORKSPACE/scripts/susfs_fixes/apply.sh"
 
-      - name: 给 KernelSU 补 DWARF 调试信息（Android 16 gendwarfksyms 要求）
-        if: inputs.ksu_mode != '禁用KSU'
-        working-directory: ${{ env.KERNEL_ROOT }}/common
-        run: |
-          set -e
-          # Android 16-6.12 用 gendwarfksyms 读 DWARF 生成 KMI 符号表。
-          # KernelSU 树内集成会导出 ksu_* 符号，目标文件没有调试信息时报：
-          #   error: gendwarfksyms: process_module: dwarf_get_units failed: no debugging information?
-          if [ ! -d drivers/kernelsu ]; then
-            echo "::warning::drivers/kernelsu 不存在，跳过"
-            exit 0
-          fi
-          N=0
-          for f in $(find drivers/kernelsu -name 'Makefile' -o -name 'Kbuild' 2>/dev/null); do
-            if grep -q 'ccflags-y += -g' "$f" 2>/dev/null; then
-              continue
-            fi
-            echo 'ccflags-y += -g' >> "$f"
-            N=$((N+1))
-          done
-          echo "已给 $N 个文件补上 -g"
-          find drivers/kernelsu -name 'Makefile' | head -5 | while read f; do
-            echo "  --- $f"
-            grep -n 'ccflags-y' "$f" || true
-          done
-          
       - name: 克隆 Droidspaces 补丁仓库
         if: inputs.droidspaces != 'off'
         run: |
@@ -1825,6 +1799,40 @@ jobs:
             fi
           fi
           
+      - name: 给 KernelSU 补 DWARF 调试信息（Android 16 gendwarfksyms 要求）
+        if: inputs.ksu_mode != '禁用KSU'
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          set -e
+          # Android 16-6.12 的 gendwarfksyms 通过读 DWARF 生成 KMI 符号表。
+          # KernelSU 树内集成会导出 ksu_* 符号，目标文件没有调试信息时报：
+          #   error: gendwarfksyms: process_module: dwarf_get_units failed: no debugging information?
+          # 注意：drivers/kernelsu 是编译期由 ksu.fragment 铺开的，源码其实在 KernelSU/kernel。
+          TARGETS=""
+          [ -d KernelSU/kernel ] && TARGETS="$TARGETS KernelSU/kernel"
+          [ -d drivers/kernelsu ] && TARGETS="$TARGETS drivers/kernelsu"
+          if [ -z "$TARGETS" ]; then
+            echo "::warning::没找到 KernelSU 源码目录"
+            ls -d KernelSU* drivers/kernelsu 2>/dev/null || true
+            exit 0
+          fi
+          echo "目标目录:$TARGETS"
+          N=0
+          for d in $TARGETS; do
+            for f in $(find "$d" -name 'Makefile' -o -name 'Kbuild' 2>/dev/null); do
+              grep -q 'ccflags-y += -g' "$f" 2>/dev/null && continue
+              printf '\nccflags-y += -g\n' >> "$f"
+              N=$((N+1))
+            done
+          done
+          echo "已给 $N 个文件补上 -g"
+          for d in $TARGETS; do
+            find "$d" -name 'Makefile' | head -3 | while read f; do
+              echo "--- $f"
+              grep -n 'ccflags' "$f" || true
+            done
+          done
+
       - name: 编译内核
         id: compile_kernel
         uses: nick-fields/retry@v4
