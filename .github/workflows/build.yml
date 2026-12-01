@@ -1834,6 +1834,13 @@ jobs:
 
               # KPM 的 Kconfig 会 select KALLSYMS_ALL；defconfig 里若残留该行，
               # bazel 的 savedefconfig 校验会因 (line removed) 直接失败，构建前剔除
+              # KernelSU supercall/perm.c 多传了一个 NULL：本内核 ksu_avc_has_perm_compat 只收 5 参
+              # 用脚本修（幂等，逻辑见 scripts/fix_ksu_perm.py），避免 inline 转义问题
+              KSU_PERM="$KERNEL_ROOT/KernelSU/kernel/supercall/perm.c"
+              if [ -f "$KSU_PERM" ]; then
+                python3 "$GITHUB_WORKSPACE/scripts/fix_ksu_perm.py" "$KSU_PERM" || true
+              fi
+
               if [ "${{ inputs.use_kpm }}" = "true" ]; then
                 sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' "$DEFCONFIG" 2>/dev/null || true
                 sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' "$DEFCONFIG.orig" 2>/dev/null || true
