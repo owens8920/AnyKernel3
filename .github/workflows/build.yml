@@ -1593,9 +1593,13 @@ jobs:
           # GKI 默认 DEBUG_INFO_NONE 时 drivers/kernelsu/core/init.o 没有调试信息，
           # gendwarfksyms 直接报错退出，且 ccflags-y += -g 会被 kleaf 的 CFLAGS 吞掉：
           #   error: gendwarfksyms: process_module: dwarf_get_units failed: no debugging information?
-          CONFIG_DEBUG_INFO=y
-          # CONFIG_DEBUG_INFO_NONE is not set
-          # CONFIG_DEBUG_INFO_REDUCED is not set
+          # Android 16-6.12 的 gki_defconfig 默认 CONFIG_GENDWARFKSYMS=y，
+          # 它靠读 DWARF 生成 KMI 符号表，而 kleaf 编译 drivers/kernelsu（软链到
+          # KernelSU/kernel）时不接受子目录 ccflags-y，init.o 拿不到 -g，于是：
+          #   error: gendwarfksyms: process_module: dwarf_get_units failed: no debugging information?
+          # 回退到不依赖 DWARF 的旧工具 genksyms（Kconfig 里 GENKSYMS 在
+          # !GENDWARFKSYMS 时自动为 y）。
+          # CONFIG_GENDWARFKSYMS is not set
           EOF
 
           # 6.18 的 modpost 只要带 -u（TRIM_UNUSED_KSYMS 白名单）就把所有导出符号
