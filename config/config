@@ -23,7 +23,7 @@ gki-android13-5.15=
 gki-android14-5.15=
 gki-android14-6.1=
 gki-android15-6.6=
-gki-android16-6.12=9b0b13f
+gki-android16-6.12=9b0b13f069673b9b07b713a5c66977de4d62b175
 # gki-android17-6.18：上游暂无该 SUSFS 分支，android17-6.18 固定禁用 SUSFS
 
 # ==================== SukiSU-Nova 的 commit hash ====================

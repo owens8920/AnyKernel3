@@ -640,11 +640,37 @@ jobs:
           esac
 
           if [ -d "KernelSU/.git" ]; then
-            KSU_LATEST_COMMIT_DATE=$(git -C KernelSU log -1 --date=format:'%Y-%m-%d %H:%M:%S %z' --format='%cd')
+            KSU_LATEST_COMMIT_DATE=$(git -C KernelSU log -1 --date=format:'%Y-%m-%d %H:%M:%S %z' --format:'%cd')
             echo "KSU_LATEST_COMMIT_DATE=$KSU_LATEST_COMMIT_DATE" >> $GITHUB_ENV
           else
             echo "KSU_LATEST_COMMIT_DATE=未知" >> $GITHUB_ENV
           fi
+
+      # XJY 定制：safemode 音量键阈值 3 → 30
+      # 上游逻辑缺陷：volumedown_pressed_count 从开机起单调累加、永不重置，
+      # 正常把音量调小 3 次就会被判定为「安全模式」，重启才清零。
+      # 阈值提到 30 后正常使用绝不可能误触，真需要救砖时连按 30 次仍可进入。
+      - name: 提高 safemode 音量键阈值（3 → 30）
+        run: |
+          set -euo pipefail
+          F="KernelSU/kernel/runtime/ksud_integration.c"
+          if [ ! -f "$F" ]; then
+            echo "::error::找不到 $F，SukiSU 目录结构可能已变化"
+            exit 1
+          fi
+          echo "--- 替换前 ---"
+          grep -n 'is_volumedown_enough' "$F" || true
+          if ! grep -q 'return count >= 3;' "$F"; then
+            echo "::error::未找到 'return count >= 3;'，上游实现可能已变化，拒绝静默跳过"
+            exit 1
+          fi
+          sed -i 's#return count >= 3;#return count >= 30; /* XJY: 3->30 防误触发 */#' "$F"
+          if ! grep -q 'return count >= 30;' "$F"; then
+            echo "::error::阈值替换未生效"
+            exit 1
+          fi
+          echo "--- 替换后 ---"
+          grep -n 'is_volumedown_enough\|return count >= 30;' "$F"
 
       # 在内核源码和 KSU 准备完成后再获取 SUSFS，避免在前期集中拉取。
       - name: 克隆 SUSFS 源码
